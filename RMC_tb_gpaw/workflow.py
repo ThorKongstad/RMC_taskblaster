@@ -11,6 +11,7 @@ from . import Row_descriptor
 from .Opt_workflow import Opt_RMC_Workflow
 from .Vib_workflow import Vib_RMC_Workflow
 from .Solv_workflow import calc_solv_RMC_Workflow
+from .DFTU_workflow import DFTU_RMC_Workflow
 
 import taskblaster as tb
 import ase.db as db
@@ -30,6 +31,10 @@ class RMC_Row_Workflow(Row_descriptor):
     def task3_solv(self):
         return calc_solv_RMC_Workflow(relaxed_atoms=self.task1_opt.run_optimisation[0], **self.as_dict())
 
+    @tb.subworkflow
+    def task4_DFTU(self):
+        return DFTU_RMC_Workflow(relaxed_atoms=self.task1_opt.run_optimisation[0], **self.as_dict())
+    
 #    @tb.task
 #    def task4_ensemble(self):
 #        ...
