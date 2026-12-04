@@ -1,4 +1,3 @@
-import json
 import pathlib
 import sys
 import os
@@ -6,7 +5,7 @@ from copy import deepcopy
 from dataclasses import make_dataclass
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from . import sanitize, folder_exist, update_db, Row_descriptor
+from . import sanitize, folder_exist, update_db, Row_descriptor, mem_trim
 from .calculator_prepare import calculation_setter
 
 import taskblaster as tb
@@ -20,78 +19,82 @@ U_ELEMENTS = ('Co', 'Fe', 'Mn', 'Ni', 'Cu')
 
 
 @tb.workflow
+class DFTU_Singlepoint_RMC_Workflow(Row_descriptor):
+    relaxed_atoms = tb.var()
+    total_moment = tb.var()
+    u = tb.var()
+
+    @tb.task(tags={'calculation'})
+    def run_dftu_singlepoint(self):
+        return tb.node(calc_dftu_singlepoint, row_describ=self.as_dict(), atoms=self.relaxed_atoms, total_moment=self.total_moment, U=self.u)
+
+
+@tb.workflow
 class DFTU_RMC_Workflow(Row_descriptor):
     relaxed_atoms = tb.var()
 
-    @tb.task(tags={'calculation'})
-    def run_dftu_scan(self):
-        return tb.node(calc_dftu_scan, row_describ=self.as_dict(), atoms=self.relaxed_atoms, total_moments=list(TOTAL_MOMENTS), u_values=list(U_VALUES))
+    @tb.dynamical_workflow_generator({'dftu_runs': '*/run_dftu_singlepoint'})
+    def singlepoints(self):
+        return tb.node(generate_dftu_singlepoints, row_describ=self.as_dict(), relaxed_atoms=self.relaxed_atoms, total_moments=list(TOTAL_MOMENTS), u_values=list(U_VALUES))
 
     @tb.task(tags={'organise'})
     def write_dftu_result(self):
-        return tb.node(dftu_to_db, row_describ=self.as_dict(), dftu_done=self.run_dftu_scan, db_dir=self.db_path)
+        return tb.node(dftu_to_db, row_describ=self.as_dict(), dftu_done=self.dftu_runs, db_dir=self.db_path)
 
 
-def calc_dftu_scan(row_describ, atoms, total_moments, u_values):
+@tb.dynamical_workflow_generator_task
+def generate_dftu_singlepoints(row_describ, relaxed_atoms, total_moments, u_values):
+    for total_moment in total_moments:
+        for U in u_values:
+            wf = DFTU_Singlepoint_RMC_Workflow(relaxed_atoms=relaxed_atoms, total_moment=total_moment, u=U, **row_describ)
+            yield f'M{total_moment:.0f}_U{u_tag(U)}', wf
+
+
+def calc_dftu_singlepoint(row_describ, atoms, total_moment, U):
+    mem_trim()
     row_dc = make_dataclass('Row_descriptor_dc', list(row_describ.keys()))(**row_describ)
-    parprint(f'outstd of DFT+U scan for db entry {row_dc.db_id} with structure: {row_dc.structure_str}, adsorbate: {row_dc.adsorbate_str} and functional: {row_dc.xc}')
+    parprint(f'outstd of DFT+U calculation for db entry {row_dc.db_id} with structure: {row_dc.structure_str}, adsorbate: {row_dc.adsorbate_str}, functional: {row_dc.xc}, total moment: {total_moment} and U: {U}')
 
     dftu_folder, file_name = dftu_setup(row_dc)
-    if world.rank == 0:
-        folder_exist(folder_name=os.path.basename(dftu_folder), path=os.path.dirname(dftu_folder))
+    functional_folder = os.path.dirname(dftu_folder)
+    if world.rank == 0:  # folder_exist is single-level and many of these tasks start at once, it retries on the race
+        folder_exist(folder_name=os.path.basename(functional_folder), path=os.path.dirname(functional_folder))
+        folder_exist(folder_name=os.path.basename(dftu_folder), path=functional_folder)
     barrier()  # folder must exist before any rank opens txt
 
     u_at = [i for i, at in enumerate(atoms) if at.symbol in U_ELEMENTS]
     assert len(u_at) > 0
-    u_symbols = {atoms[i].symbol for i in u_at}
+    moments = [0.] * len(atoms)
+    for i in u_at:  # fixmagmom pins the total, the split is only the initial guess
+        moments[i] = total_moment / len(u_at)
 
-    runs = []
-    for total_moment in total_moments:
-        moments = [0.] * len(atoms)
-        for i in u_at:  # fixmagmom pins the total, the split is only the initial guess
-            moments[i] = total_moment / len(u_at)
+    atoms = atoms.copy()
+    atoms.set_initial_magnetic_moments(moments)
 
-        for U in u_values:
-            tag = f'{file_name}_M{total_moment:.0f}_U{u_tag(U)}'
-            cache = pathlib.Path(f'{dftu_folder}/{tag}.json')
-            if cache.exists():  # finished before a walltime kill, skip
-                runs.append(json.loads(cache.read_text()))
-                continue
+    calc_params = deepcopy(row_dc.calc_params)
+    calc_params.update({
+        # same protocol for U=0 and U>0, so the difference is purely the Hubbard term;
+        # 0.1 eV assumed to match the width of the original runs
+        'occupations': {'name': 'fermi-dirac', 'width': 0.1, 'fixmagmom': True},
+        'convergence': {**calc_params.get('convergence', {}), 'energy': 1e-6, 'density': 1e-5},  # default energy tol is too loose for meV deltas
+    })
+    if U > 0:
+        calc_params['setups'] = {**calc_params.get('setups', {}), **{atoms[i].symbol: f':d,{U}' for i in u_at}}
 
-            atoms_u = atoms.copy()
-            atoms_u.set_initial_magnetic_moments(moments)
+    calculation_setter(atoms=atoms, calc_params=calc_params, dftd4_bool=False,
+                       txt=f'{dftu_folder}/{file_name}_M{total_moment:.0f}_U{u_tag(U)}.txt')
 
-            calc_params = deepcopy(row_dc.calc_params)
-            calc_params.update({
-                # same protocol for U=0 and U>0, so the difference is purely the Hubbard term;
-                # 0.1 eV assumed to match the width of the original runs
-                'occupations': {'name': 'fermi-dirac', 'width': 0.1, 'fixmagmom': True},
-                'convergence': {**calc_params.get('convergence', {}), 'energy': 1e-6, 'density': 1e-5},  # default energy tol is too loose for meV deltas
-            })
-            if U > 0:
-                calc_params['setups'] = {**calc_params.get('setups', {}), **{el: f':d,{U}' for el in u_symbols}}
-
-            calculation_setter(atoms=atoms_u, calc_params=calc_params, dftd4_bool=False,
-                               txt=f'{dftu_folder}/{tag}.txt')
-
-            energy = float(atoms_u.get_potential_energy())
-            m_atoms = atoms_u.get_magnetic_moments()
-            run = dict(U=float(U), M=float(total_moment), energy=energy,
-                       m_total=float(atoms_u.get_magnetic_moment()),
-                       m_metal=[float(m_atoms[i]) for i in u_at])
-
-            if world.rank == 0:
-                cache.write_text(json.dumps(run))
-            barrier()
-            runs.append(run)
-
-    return dict(id=row_dc.db_id, runs=runs)  # small, all ranks identical
+    energy = float(atoms.get_potential_energy())
+    m_atoms = atoms.get_magnetic_moments()
+    return dict(id=row_dc.db_id, U=float(U), M=float(total_moment), energy=energy,
+                m_total=float(atoms.get_magnetic_moment()),
+                m_metal=[float(m_atoms[i]) for i in u_at])  # small, all ranks identical
 
 
 def dftu_to_db(row_describ, dftu_done, db_dir):
     row_dc = make_dataclass('Row_descriptor_dc', list(row_describ.keys()))(**row_describ)
 
-    runs = dftu_done['runs']
+    runs = list(dftu_done.values()) if isinstance(dftu_done, dict) else list(dftu_done)  # collected results, each run carries its own M and U
     scan = {}  # data['dftu_scan'][f'M{moment}'][f'U{U}'] = result of that run, string keys only
     for run in runs:
         scan.setdefault(f'M{run["M"]:.0f}', {})[f'U{u_tag(run["U"])}'] = dict(energy=run['energy'], m_total=run['m_total'], m_metal=run['m_metal'])
