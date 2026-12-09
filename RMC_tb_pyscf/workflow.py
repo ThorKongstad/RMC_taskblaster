@@ -23,7 +23,7 @@ class RMC_Row_Workflow(Row_descriptor):
 
     @tb.subworkflow
     def task2_vib(self):
-        return Vib_RMC_Workflow(relaxed_atoms=self.task1_opt.run_optimisation, **self.as_dict())
+        return Vib_RMC_Workflow(relaxed_atoms=self.task1_opt.run_optimisation, E_pot=self.task1_opt.run_optimisation[1]['energy'], **self.as_dict())
 
 #    @tb.subworkflow
 #    def task3_solv(self):
@@ -38,7 +38,7 @@ class RMC_Row_Workflow(Row_descriptor):
 class Workflow:
     db_paths = tb.var()
 
-    @tb.dynamical_workflow_generator({'results': '*/*'})
+    @tb.dynamical_workflow_generator({})
     def rows(self):
         return tb.node('tasks.generate_row_workflows', db_paths=self.db_paths)
 
