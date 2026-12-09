@@ -34,15 +34,15 @@ def get_slurm_resources(safety_factor=0.85):
             total_mb = kb // 1024
 
     max_memory_mb = int(total_mb * safety_factor)
-    return max_memory_mb, ncpus
+    return ncpus, max_memory_mb
 
 
-def calculation_setter(atoms, row_dc):
+def calculation_setter(atoms, row_dc, txt=None):
     pyscf_cell = cell_from_ase(atoms)
     pyscf_cell.basis = row_dc.calc_params['basis']
     pyscf_cell.spin = row_dc.spin
     pyscf_cell.verbose = 4
-    pyscf_cell.ouput = row_dc.calc_params['txt']
+    pyscf_cell.output = txt # row_dc.calc_params['txt']
 
     nprocs, mem_per_cpu = get_slurm_resources()
     pyscf_cell.max_memory = int(nprocs * mem_per_cpu * 0.85)

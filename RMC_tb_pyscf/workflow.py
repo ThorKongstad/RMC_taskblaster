@@ -6,9 +6,9 @@ import os
 import warnings
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
-from RMC_tb_pyscf import Row_descriptor
-from RMC_tb_pyscf.Opt_workflow import Opt_RMC_Workflow
-from RMC_tb_pyscf.Vib_workflow import Vib_RMC_Workflow
+from . import Row_descriptor
+from .Opt_workflow import Opt_RMC_Workflow
+from .Vib_workflow import Vib_RMC_Workflow
 #from RMC_tb_pyscf.Solv_workflow import calc_solv_RMC_Workflow
 
 import taskblaster as tb
@@ -74,10 +74,10 @@ def generate_row_workflows(db_paths):
             yield name, wf
 
 
-def workflow(runner):
-    arp = argparse.ArgumentParser()
-    arp.add_argument('-db', "--databases", nargs="+")
-    args = arp.parse_known_args()
+#def workflow(runner):
+#    arp = argparse.ArgumentParser()
+#    arp.add_argument('-db', "--databases", nargs="+")
+#    args = arp.parse_known_args()
 
-    runner.run_workflow(Workflow(db_paths=args.databases))
+#    runner.run_workflow(Workflow(db_paths=args.databases))
 

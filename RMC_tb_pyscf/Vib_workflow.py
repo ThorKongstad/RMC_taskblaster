@@ -1,9 +1,12 @@
 import pathlib
 import sys
+import os
+from copy import deepcopy
+from dataclasses import make_dataclass
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from RMC_tb_pyscf import sanitize, folder_exist, update_db, Row_descriptor
-from RMC_tb_pyscf.calculator_prepare import calculation_setter
+from . import sanitize, folder_exist, update_db, Row_descriptor
+from .calculator_prepare import calculation_setter
 
 import numpy as np
 import taskblaster as tb
@@ -38,8 +41,7 @@ def calc_vibration(row_describ, atoms):
 
     calc_params = deepcopy(row_dc.calc_params)
     calc_params.update({'symmetry': 'off'})
-    calculation_setter(atoms=atoms, calc_params=calc_params, dftd4_bool=row_dc.dftd4,
-                       txt=f'{functional_folder}/{file_name}.txt')
+    calculation_setter(atoms=atoms, row_dc, txt=f'{functional_folder}/{file_name}.txt')
     atoms.set_constraint(FixAtoms(locked))
 
     vib = Vibrations(atoms, indices=indices, name=f'{functional_folder}/{file_name}')
