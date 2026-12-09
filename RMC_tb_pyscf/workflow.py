@@ -18,12 +18,12 @@ import ase.db as db
 @tb.workflow
 class RMC_Row_Workflow(Row_descriptor):
     @tb.subworkflow
-    def task1_opt(self, fmax=0.03):
+    def task1_opt(self):
         return Opt_RMC_Workflow(fmax=fmax, **self.as_dict())
 
     @tb.subworkflow
     def task2_vib(self):
-        return Vib_RMC_Workflow(relaxed_atoms=self.task1_opt.run_optimisation, E_pot=self.task1_opt.run_optimisation[1]['energy'], **self.as_dict())
+        return Vib_RMC_Workflow(relaxed_atoms=self.task1_opt.run_optimisation[0], E_pot=self.task1_opt.run_optimisation[1]['energy'], **self.as_dict())
 
 #    @tb.subworkflow
 #    def task3_solv(self):
@@ -40,7 +40,7 @@ class Workflow:
 
     @tb.dynamical_workflow_generator({})
     def rows(self):
-        return tb.node('tasks.generate_row_workflows', db_paths=self.db_paths)
+        return tb.node(generate_row_workflows, db_paths=self.db_paths)
 
 
 @tb.dynamical_workflow_generator_task
@@ -53,7 +53,7 @@ def generate_row_workflows(db_paths):
         conn = db.connect(db_path)
         for row in conn.select():
             atoms = row.toatoms()
-            calc_params = pickle.loads(row.data['dft_calc_pickle'])
+            calc_params = pickle.loads(eval(row.data['dft_calc_pickle']))
             calc_params['charge'] = row.get('gpaw_charge')
 
             # an initial setter iwl not work because the pyscf needs information about the number of cpus
