@@ -37,7 +37,7 @@ def optimise(row_describ, fmax: float=0.03):
 
     calculation_setter(atoms=atoms, calc_params=row_dc.calc_params, dftd4_bool=row_dc.dftd4, txt=txt)
 
-    dyn = BFGS(row_dc.atoms, trajectory=None)
+    dyn = BFGS(atoms, trajectory=None)
     dyn.attach(mem_trim)
     dyn.run(fmax=fmax)
 
