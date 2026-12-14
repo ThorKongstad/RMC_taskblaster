@@ -1,7 +1,8 @@
 import os
 from dftd4.ase import DFTD4
 from ase.calculators.mixing import SumCalculator
-from pyscf.pbc import dft, gto
+#from pyscf.pbc import dft, gto
+from pyscf import gto, dft
 from pyscf.pbc.tools.pyscf_ase import PySCF, cell_from_ase, ase_atoms_to_pyscf
 
 
@@ -38,24 +39,17 @@ def get_slurm_resources(safety_factor=0.85):
 
 
 def calculation_setter(atoms, row_dc, txt=None):
-    pyscf_cell = cell_from_ase(atoms)
-    pyscf_cell.basis = row_dc.calc_params['basis']
-    pyscf_cell.spin = row_dc.spin
-    pyscf_cell.verbose = 4
-    pyscf_cell.output = txt # row_dc.calc_params['txt']
-
-    nprocs, mem_per_cpu = get_slurm_resources()
-    pyscf_cell.max_memory = int(nprocs * mem_per_cpu * 0.85)
-
-    pyscf_cell.build()
-
-    method = dft.UKS(pyscf_cell,
-                     xc=row_dc.xc,
-                     )
+    cp = row_dc.calc_params
+    ncpus, max_mem_mb = get_slurm_resources()
+    mol = gto.M(atom=ase_atoms_to_pyscf(atoms), unit='Angstrom', basis=cp['basis'],
+                spin=cp['spin'], charge=cp.get('charge', 0),
+                verbose=4, output=txt, max_memory=max_mem_mb)
+    method = dft.UKS(mol, xc=cp['xc'])
+    if (s := cp.get('solvent')) is not None:
+        method = method.PCM()
+        method.with_solvent.method = s['method']
+        method.with_solvent.eps = s['eps']
     method.chkfile = None
-
-    calc = PySCF(atoms=atoms,
-                 method=method, )
-
-    if row_dc.dftd4: calc = SumCalculator([DFTD4(method=row_dc.xc), calc])
+    calc = PySCF(atoms=atoms, method=method)
+    if row_dc.dftd4: calc = SumCalculator([DFTD4(method=cp['xc']), calc])
     atoms.calc = calc
