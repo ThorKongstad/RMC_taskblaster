@@ -41,7 +41,7 @@ def calc_vibration(row_describ, atoms):
 
     calc_params = deepcopy(row_dc.calc_params)
     calc_params.update({'symmetry': 'off'})
-    calculation_setter(atoms=atoms, row_dc, txt=f'{functional_folder}/{file_name}.txt')
+    calculation_setter(atoms=atoms, row_dc=row_dc, txt=f'{functional_folder}/{file_name}.txt')
     atoms.set_constraint(FixAtoms(locked))
 
     vib = Vibrations(atoms, indices=indices, name=f'{functional_folder}/{file_name}')

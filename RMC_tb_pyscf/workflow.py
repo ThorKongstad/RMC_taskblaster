@@ -19,7 +19,7 @@ import ase.db as db
 class RMC_Row_Workflow(Row_descriptor):
     @tb.subworkflow
     def task1_opt(self):
-        return Opt_RMC_Workflow(fmax=fmax, **self.as_dict())
+        return Opt_RMC_Workflow(**self.as_dict())
 
     @tb.subworkflow
     def task2_vib(self):
