@@ -40,9 +40,11 @@ def get_slurm_resources(safety_factor=0.85):
 
 def calculation_setter(atoms, row_dc, txt=None):
     cp = row_dc.calc_params
+    sym = cp.get('symmetry', True)  # on by default, so Opt gets it
+    sym = False if sym in (False, 'off') else True  # Vib passes 'off'
     ncpus, max_mem_mb = get_slurm_resources()
     mol = gto.M(atom=ase_atoms_to_pyscf(atoms), unit='Angstrom', basis=cp['basis'],
-                spin=cp['spin'], charge=cp.get('charge', 0),
+                spin=cp['spin'], charge=cp.get('charge', 0), symmetry=sym,
                 verbose=4, output=txt, max_memory=max_mem_mb)
     method = dft.UKS(mol, xc=cp['xc'])
     if (s := cp.get('solvent')) is not None:
