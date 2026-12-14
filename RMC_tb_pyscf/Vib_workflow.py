@@ -39,8 +39,7 @@ def calc_vibration(row_describ, atoms):
         folder_exist(folder_name=os.path.basename(functional_folder), path=os.path.dirname(functional_folder))
     barrier()  # folder must exist before any rank opens txt
 
-    calc_params = deepcopy(row_dc.calc_params)
-    calc_params.update({'symmetry': 'off'})
+    row_dc.calc_params.update({'symmetry': 'off'})
     calculation_setter(atoms=atoms, row_dc=row_dc, txt=f'{functional_folder}/{file_name}.txt')
     atoms.set_constraint(FixAtoms(locked))
 

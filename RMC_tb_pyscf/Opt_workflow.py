@@ -37,7 +37,7 @@ def optimise(row_describ, fmax: float = 0.03):
     dyn = BFGS(row_dc.atoms, trajectory=None)
     dyn.run(fmax=fmax)
 
-    results = {k: v for k, v in atoms.calc.results.items() if k in ('energy', 'forces', 'charges')}
+    results = {k: v for k, v in row_dc.atoms.calc.results.items() if k in ('energy', 'forces', 'charges')}
 
     return row_dc.atoms, results
 
