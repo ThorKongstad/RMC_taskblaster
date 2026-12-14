@@ -29,7 +29,7 @@ def optimise(row_describ, fmax: float = 0.03):
 
     functional_folder = sanitize(row_dc.xc) + ('_D4' if row_dc.dftd4 else '')
     if world.rank == 0: folder_exist(functional_folder)
-
+    barrier()
     txt = f'{functional_folder}/opt_id{row_dc.db_id}_{row_dc.structure_str}_{row_dc.adsorbate_str}.txt'
 
     calculation_setter(row_dc.atoms, row_dc, txt)
