@@ -39,19 +39,48 @@ def get_slurm_resources(safety_factor=0.95):
 
 
 def calculation_setter(atoms, row_dc, txt=None):
-    cp = row_dc.calc_params
-    sym = cp.get('symmetry', True)  # on by default, so Opt gets it
-    sym = False if sym in (False, 'off') else True  # Vib passes 'off'
+    """Thin adapter: keeps the workflow call sites unchanged."""
+    cp = dict(row_dc.calc_params)
+    cp.pop('txt', None)
+    return build_calculator(atoms, txt=txt, dftd4=row_dc.dftd4, **cp)
+
+
+def build_calculator(atoms, *, xc, basis, spin, charge=0, symmetry=True, solvent=None,
+                     # SCF knobs: None means "leave the PySCF default", so existing rows behave as before
+                     conv_tol=None, conv_tol_grad=None, max_cycle=None, init_guess=None,
+                     level_shift=None, damp=None, diis_start_cycle=None, diis_space=None,
+                     grid_level=None, density_fit=False, lindep=None, verbose=4,
+                     mf_attrs=None,          # escape hatch: any other attribute on the mf object
+                     txt=None, dftd4=False):
+    sym = symmetry not in (False, 'off')
     ncpus, max_mem_mb = get_slurm_resources()
-    mol = gto.M(atom=ase_atoms_to_pyscf(atoms), unit='Angstrom', basis=cp['basis'],
-                spin=cp['spin'], charge=cp.get('charge', 0), symmetry=sym,
-                verbose=4, output=txt, max_memory=max_mem_mb)
-    method = dft.UKS(mol, xc=cp['xc'])
-    if (s := cp.get('solvent')) is not None:
-        method = method.PCM()
-        method.with_solvent.method = s['method']
-        method.with_solvent.eps = s['eps']
-    method.chkfile = None
-    calc = PySCF(atoms=atoms, method=method)
-    if row_dc.dftd4: calc = SumCalculator([DFTD4(method=cp['xc']), calc])
+
+    mol = gto.M(atom=ase_atoms_to_pyscf(atoms), unit='Angstrom', basis=basis,
+                spin=spin, charge=charge, symmetry=sym,
+                verbose=verbose, output=txt, max_memory=max_mem_mb)
+    if lindep is not None: mol.lindep = lindep
+
+    mf = dft.UKS(mol, xc=xc)
+    if density_fit:
+        mf = mf.density_fit(auxbasis=None if density_fit is True else density_fit)
+
+    scf_opts = dict(conv_tol=conv_tol, conv_tol_grad=conv_tol_grad, max_cycle=max_cycle,
+                    init_guess=init_guess, level_shift=level_shift, damp=damp,
+                    diis_start_cycle=diis_start_cycle, diis_space=diis_space)
+    for k, v in {**scf_opts, **(mf_attrs or {})}.items():
+        if v is None: continue
+        if not hasattr(mf, k): raise AttributeError(f'UKS object has no attribute {k!r}')
+        setattr(mf, k, v)
+    if grid_level is not None: mf.grids.level = grid_level
+    mf.chkfile = None
+
+    if solvent is not None:
+        mf = mf.PCM()
+        for k, v in solvent.items():
+            if k == 'model': continue       # present in your rows, PCM is implied
+            if not hasattr(mf.with_solvent, k): raise AttributeError(f'PCM has no attribute {k!r}')
+            setattr(mf.with_solvent, k, v)
+
+    calc = PySCF(atoms=atoms, method=mf)
+    if dftd4: calc = SumCalculator([DFTD4(method=xc), calc])
     atoms.calc = calc
