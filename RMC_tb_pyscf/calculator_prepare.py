@@ -6,7 +6,7 @@ from pyscf import gto, dft
 from pyscf.pbc.tools.pyscf_ase import PySCF, cell_from_ase, ase_atoms_to_pyscf
 
 
-def get_slurm_resources(safety_factor=0.85):
+def get_slurm_resources(safety_factor=0.95):
     """Resources Slurm granted this job: (max_memory_mb, ncpus).
 
     Falls back to physical node RAM / os.cpu_count() if no Slurm env
