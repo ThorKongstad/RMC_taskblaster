@@ -1,5 +1,6 @@
 import pathlib
 import sys
+import os
 from dataclasses import make_dataclass
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
