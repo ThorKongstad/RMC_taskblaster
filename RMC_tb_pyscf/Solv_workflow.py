@@ -6,6 +6,7 @@ from dataclasses import make_dataclass
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from . import sanitize, folder_exist, update_db, Row_descriptor
 from .calculator_prepare import calculation_setter
+from .error_handlers import SCFNotConverged
 
 import taskblaster as tb
 from ase.parallel import parprint, world, barrier
@@ -25,7 +26,7 @@ class Solv_RMC_Workflow(Row_descriptor):
     relaxed_atoms = tb.var()
     E_vac = tb.var()
 
-    @tb.task(tags={'calculation'})
+    @tb.task(tags={'calculation'}, error_handler=SCFNotConverged())
     def run_solvent_sp(self):
         return tb.node(solvent_single_point, row_describ=self.as_dict(), atoms=self.relaxed_atoms)
 

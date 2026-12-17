@@ -6,6 +6,7 @@ from dataclasses import make_dataclass
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from . import sanitize, folder_exist, update_db, Row_descriptor
 from .calculator_prepare import calculation_setter
+from .error_handlers import SCFNotConverged
 
 import taskblaster as tb
 from ase.optimize import BFGS
@@ -15,7 +16,7 @@ from ase.calculators.singlepoint import SinglePointCalculator
 
 @tb.workflow
 class Opt_RMC_Workflow(Row_descriptor):
-    @tb.task(tags={'calculation'})
+    @tb.task(tags={'calculation'}, error_handler=SCFNotConverged())
     def run_optimisation(self, fmax: float = 0.03):
         return tb.node(optimise, row_describ=self.as_dict(), fmax=fmax)
 

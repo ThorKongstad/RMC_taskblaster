@@ -7,6 +7,7 @@ from dataclasses import make_dataclass
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from . import sanitize, folder_exist, update_db, Row_descriptor
 from .calculator_prepare import calculation_setter
+from .error_handlers import SCFNotConverged
 
 import numpy as np
 import taskblaster as tb
@@ -21,7 +22,7 @@ class Vib_RMC_Workflow(Row_descriptor):
     relaxed_atoms = tb.var()
     E_pot = tb.var()
 
-    @tb.task(tags={'calculation'})
+    @tb.task(tags={'calculation'}, error_handler=SCFNotConverged())
     def run_vibration(self):
         return tb.node(calc_vibration, row_describ=self.as_dict(), atoms=self.relaxed_atoms)
 
