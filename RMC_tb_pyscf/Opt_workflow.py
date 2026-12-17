@@ -16,7 +16,7 @@ from ase.calculators.singlepoint import SinglePointCalculator
 
 @tb.workflow
 class Opt_RMC_Workflow(Row_descriptor):
-    @tb.task(tags={'calculation'}, error_handler=SCFNotConverged())
+    @tb.task(tags={'calculation'}, error_handlers=SCFNotConverged())
     def run_optimisation(self, fmax: float = 0.03):
         return tb.node(optimise, row_describ=self.as_dict(), fmax=fmax)
 

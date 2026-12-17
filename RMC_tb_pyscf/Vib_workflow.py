@@ -22,7 +22,7 @@ class Vib_RMC_Workflow(Row_descriptor):
     relaxed_atoms = tb.var()
     E_pot = tb.var()
 
-    @tb.task(tags={'calculation'}, error_handler=SCFNotConverged())
+    @tb.task(tags={'calculation'}, error_handlers=SCFNotConverged())
     def run_vibration(self):
         return tb.node(calc_vibration, row_describ=self.as_dict(), atoms=self.relaxed_atoms)
 

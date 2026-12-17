@@ -26,7 +26,7 @@ class Solv_RMC_Workflow(Row_descriptor):
     relaxed_atoms = tb.var()
     E_vac = tb.var()
 
-    @tb.task(tags={'calculation'}, error_handler=SCFNotConverged())
+    @tb.task(tags={'calculation'}, error_handlers=SCFNotConverged())
     def run_solvent_sp(self):
         return tb.node(solvent_single_point, row_describ=self.as_dict(), atoms=self.relaxed_atoms)
 
