@@ -34,7 +34,7 @@ class Solv_RMC_Workflow(Row_descriptor):
         return tb.node(write_solv_result, row_describ=self.as_dict(), solv=self.run_solvent_sp, E_vac=self.E_vac)
 
 
-def solvent_single_point(row_describ):
+def solvent_single_point(row_describ, atoms):
     row_dc = make_dataclass('Row_descriptor_dc', list(row_describ.keys()))(**row_describ)
     parprint(f'outstd of solvent single point for db entry {row_dc.db_id} with structure: {row_dc.structure_str}, adsorbate: {row_dc.adsorbate_str} and functional: {row_dc.xc}')
 
@@ -45,8 +45,8 @@ def solvent_single_point(row_describ):
     barrier()
     txt = f'{functional_folder}/sp_solv_id{row_dc.db_id}_{row_dc.structure_str}_{row_dc.adsorbate_str}.txt'
 
-    calculation_setter(row_dc.atoms, row_dc, txt)
-    return dict(id=row_dc.db_id, energy=float(row_dc.atoms.get_potential_energy()))
+    calculation_setter(atoms, row_dc, txt)
+    return dict(id=row_dc.db_id, energy=float(atoms.get_potential_energy()))
 
 
 def write_solv_result(row_describ, solv, E_vac):
